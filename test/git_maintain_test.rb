@@ -77,16 +77,30 @@ class GitMaintainTest < Minitest::Test
   end
 
   def test_repo_command_execution_failure
+    orig_repo_infos = GitMaintain.class_variable_get(:@@repo_infos)
+    GitMaintain.class_variable_set(:@@repo_infos, nil)
+
     begin
-      repo = GitMaintain::Repo.load()
-      # Non-existent command should raise RunError
-      assert_raises(GitMaintain::RunError) do
-        repo.run("nonexistentcommand")
+      Dir.mktmpdir do |dir|
+        Dir.chdir(dir) do
+          `git init -q -b master`
+          `git config user.name "Test User"`
+          `git config user.email "test@example.com"`
+          `git commit -q --allow-empty -m "initial commit"`
+
+          repo = GitMaintain::Repo.load()
+          # Non-existent command should raise RunError
+          assert_raises(GitMaintain::RunError) do
+            repo.run("nonexistentcommand")
+          end
+          # Ref existence check on non-existent ref should raise NoRefError
+          assert_raises(GitMaintain::NoRefError) do
+            repo.ref_exist?("nonexistentref")
+          end
+        end
       end
-      # Ref existence check on non-existent ref should raise NoRefError
-      assert_raises(GitMaintain::NoRefError) do
-        repo.ref_exist?("nonexistentref")
-      end
+    ensure
+      GitMaintain.class_variable_set(:@@repo_infos, orig_repo_infos)
     end
   end
 

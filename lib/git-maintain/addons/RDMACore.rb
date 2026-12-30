@@ -106,6 +106,11 @@ module GitMaintain
 
             # Update version number in relevant files
             @repo.run("sed -i -e 's/\\(Version:[[:space:]]*\\)[0-9.]\\+/\\1#{new_ver}/g' */*.spec")
+            apkbuild = "alpine/APKBUILD"
+            has_apkbuild = File.exist?(File.join(@repo.path, apkbuild))
+            if has_apkbuild then
+                @repo.run("sed -i -e 's/^pkgver=.*/pkgver=#{new_ver}/' -e 's/^pkgrel=.*/pkgrel=0/' #{apkbuild}")
+            end
             @repo.run("sed -i -e 's/\\([sS][eE][tT](PACKAGE_VERSION[[:space:]]*\"\\)[0-9.]*\"/\\1#{new_ver}\"/g' CMakeLists.txt")
 
             case opts[:rel_type]
@@ -125,7 +130,9 @@ mv debian/changelog.new debian/changelog")
             end
 
             # Add and commit
-            release_do_add_commit(opts, [ "*/*.spec", "CMakeLists.txt", "debian/changelog" ],
+            files = [ "*/*.spec", "CMakeLists.txt", "debian/changelog" ]
+            files << apkbuild if has_apkbuild
+            release_do_add_commit(opts, files,
                                   nil, "#{commit_msg} #{new_ver}")
 
             if opts[:rel_type] == :stable
